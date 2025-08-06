@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Voice Agent</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="form-container">
+    <h1>Text to Speech</h1>
+    <input type="text" id="text" placeholder="Enter text here..." />
+    <button id="tts-submit">Submit</button>
+    <!-- Audio for TTS -->
+    <audio id="tts-audio" controls style="display:none; margin-top: 20px;"></audio>
+
+    <h1>Echo Bot</h1>
+    <button id="start-recording">Start Recording</button>
+    <button id="stop-recording" disabled>Stop Recording</button>
+    <!-- Status message for upload -->
+    <div id="upload-status" class="status-message"></div>
+    <!-- Audio for Echo -->
+    <audio id="echo-audio" controls style="display:none; margin-top: 20px;"></audio>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
