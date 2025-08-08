@@ -239,3 +239,132 @@ button.loading {
   color: #666;
   line-height: 1.4;
 }
+
+/* Transcription container styling */
+.transcription-container {
+  margin-top: 30px;
+  padding: 20px;
+  background: rgba(255, 255, 255, 0.9);
+  border-radius: 12px;
+  border: 1px solid rgba(102, 126, 234, 0.2);
+  animation: fadeIn 0.5s ease-in;
+}
+
+.transcription-container h3 {
+  color: #333;
+  margin-bottom: 15px;
+  font-size: 1.2rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.transcription-container h3::before {
+  content: '📝';
+  font-size: 1.1rem;
+}
+
+.transcription-text {
+  background: rgba(102, 126, 234, 0.05);
+  border: 1px solid rgba(102, 126, 234, 0.15);
+  border-radius: 8px;
+  padding: 15px;
+  font-size: 16px;
+  line-height: 1.6;
+  color: #2d3748;
+  margin-bottom: 15px;
+  min-height: 60px;
+  font-family: 'Georgia', serif;
+}
+
+.transcription-text.empty {
+  font-style: italic;
+  color: #9ca3af;
+  text-align: center;
+  padding: 20px;
+}
+
+.transcription-details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 15px;
+  font-size: 14px;
+  color: #666;
+}
+
+.transcription-detail {
+  background: rgba(102, 126, 234, 0.1);
+  padding: 8px 12px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.transcription-detail .icon {
+  font-size: 16px;
+}
+
+.transcription-highlights {
+  margin-top: 15px;
+  padding: 12px;
+  background: rgba(72, 187, 120, 0.05);
+  border: 1px solid rgba(72, 187, 120, 0.2);
+  border-radius: 8px;
+}
+
+.transcription-highlights h4 {
+  color: #2f855a;
+  font-size: 14px;
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+
+.highlight-item {
+  display: inline-block;
+  background: rgba(72, 187, 120, 0.1);
+  color: #2f855a;
+  padding: 4px 8px;
+  margin: 2px 4px 2px 0;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Loading state for transcription */
+.transcription-text.loading {
+  background: rgba(237, 137, 54, 0.05);
+  border-color: rgba(237, 137, 54, 0.2);
+  color: #c05621;
+  text-align: center;
+  font-style: italic;
+}
+
+.transcription-text.loading::before {
+  content: '⏳ ';
+}
+
+/* Error state for transcription */
+.transcription-text.error {
+  background: rgba(245, 101, 101, 0.05);
+  border-color: rgba(245, 101, 101, 0.2);
+  color: #c53030;
+  text-align: center;
+  font-style: italic;
+}
+
+.transcription-text.error::before {
+  content: '❌ ';
+}

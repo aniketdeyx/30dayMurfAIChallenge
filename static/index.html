@@ -1,28 +1,42 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Voice Agent</title>
-  <link rel="stylesheet" href="style.css">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Speech Transcriber</title>
+  <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
   <div class="form-container">
-    <h1>Text to Speech</h1>
-    <input type="text" id="text" placeholder="Enter text here..." />
-    <button id="tts-submit">Submit</button>
-    <!-- Audio for TTS -->
-    <audio id="tts-audio" controls style="display:none; margin-top: 20px;"></audio>
+    <h1>🎤 Speech Transcriber</h1>
 
-    <h1>Echo Bot</h1>
-    <button id="start-recording">Start Recording</button>
-    <button id="stop-recording" disabled>Stop Recording</button>
-    <!-- Status message for upload -->
-    <div id="upload-status" class="status-message"></div>
-    <!-- Audio for Echo -->
-    <audio id="echo-audio" controls style="display:none; margin-top: 20px;"></audio>
+    <!-- TTS Input -->
+    <div>
+      <input type="text" id="text" placeholder="Enter text for TTS"/>
+      <button id="tts-submit">Submit</button>
+      <audio id="tts-audio" controls style="display: none;"></audio>
+    </div>
+
+    <hr style="margin: 30px 0; border-color: rgba(0,0,0,0.1);"/>
+
+    <!-- Recording Buttons -->
+    <div>
+      <button id="start-recording">Start Recording</button>
+      <button id="stop-recording" disabled>Stop Recording</button>
+      <audio id="echo-audio" controls style="display: none;"></audio>
+      <div id="upload-status" class="status-message"></div>
+    </div>
+
+    <!-- Transcription Output -->
+    <div id="transcription-container" class="transcription-container">
+      <h3>📝 Transcription:</h3>
+      <div id="transcription-text" class="transcription-text">
+       
+      </div>
+      <div id="transcription-details"></div>
+    </div>
   </div>
 
-  <script src="script.js"></script>
+  <script src="/static/script.js"></script>
 </body>
 </html>

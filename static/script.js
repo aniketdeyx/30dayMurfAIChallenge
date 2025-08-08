@@ -1,3 +1,6 @@
+console.log("🔥 EchoBot v2 Script Loaded!");
+
+// --- DOM ELEMENT REFERENCES ---
 const ttsBtn = document.getElementById("tts-submit");
 const textInput = document.getElementById("text");
 const ttsAudio = document.getElementById("tts-audio");
@@ -7,61 +10,87 @@ const stopBtn = document.getElementById("stop-recording");
 const echoAudio = document.getElementById("echo-audio");
 const uploadStatus = document.getElementById("upload-status");
 
+const transcriptionContainer = document.getElementById("transcription-container");
+const transcriptionText = document.getElementById("transcription-text");
+const transcriptionDetails = document.getElementById("transcription-details");
+
+// --- STATE VARIABLES ---
 let mediaRecorder;
 let audioChunks = [];
 
-// Utility function to show status messages
-function showStatus(message, type = 'info', duration = 5000) {
-  uploadStatus.textContent = message;
-  uploadStatus.className = `status-message ${type} show`;
+// --- HELPER FUNCTIONS ---
+function showStatus(message, type = 'info') {
+  // Clear any existing timeout
+  if (window.statusTimeout) {
+    clearTimeout(window.statusTimeout);
+  }
   
-  if (duration > 0) {
-    setTimeout(() => {
-      uploadStatus.className = 'status-message';
-    }, duration);
-  }
+  uploadStatus.textContent = message;
+  // Simple class assignment for status styling
+  uploadStatus.className = `status-message ${type}`;
+  
+  // Message disappears after 5 seconds
+  window.statusTimeout = setTimeout(() => {
+    uploadStatus.textContent = '';
+    uploadStatus.className = 'status-message';
+  }, 5000);
 }
 
-// Function to upload audio file to server
-async function uploadAudioFile(audioBlob) {
+function resetTranscriptionUI() {
+    transcriptionText.textContent = 'Click "Start Recording" and speak...';
+    transcriptionDetails.innerHTML = '';
+}
+
+// --- CORE LOGIC ---
+
+/**
+ * Sends recorded audio to the backend to be echoed back in a Murf voice.
+ * @param {Blob} audioBlob The recorded audio blob.
+ */
+async function getEcho(audioBlob) {
+  showStatus('🤖 Preparing your echo...', 'info');
+  transcriptionText.textContent = 'Sending your voice to the server...';
+  transcriptionDetails.innerHTML = '';
+  echoAudio.style.display = 'none'; // Hide audio player initially
+
+  const formData = new FormData();
+  formData.append('audio_file', audioBlob, 'recording.webm');
+
   try {
-    showStatus('Uploading audio file...', 'uploading', 0);
-    
-    const formData = new FormData();
-    formData.append('audio_file', audioBlob, 'recording.webm');
-    
-    const response = await fetch('http://127.0.0.1:8000/upload-audio/', {
+    const response = await fetch('/tts/echo', {
       method: 'POST',
-      body: formData
+      body: formData,
     });
-    
+
     if (!response.ok) {
-      throw new Error(`Upload failed: ${response.status}`);
+      const errorData = await response.json();
+      throw new Error(errorData.detail || `Server error: ${response.status}`);
     }
-    
+
     const result = await response.json();
-    
-    if (result.success) {
-      const fileInfo = `
-        <div class="file-info">
-          📁 ${result.filename}<br>
-          📊 Size: ${result.size_mb} MB<br>
-          🔧 Type: ${result.content_type}
-        </div>
-      `;
-      uploadStatus.innerHTML = `✅ Upload successful!${fileInfo}`;
-      uploadStatus.className = 'status-message success show';
+    console.log("✅ Echo response received:", result);
+
+    if (result.audioUrl) {
+      showStatus('🔊 Here is your echo!', 'success');
+      transcriptionText.textContent = "Echo received! Playing now...";
+      echoAudio.src = result.audioUrl;
+      echoAudio.style.display = 'block'; // Show the audio player
+      echoAudio.play();
     } else {
-      throw new Error('Upload response indicates failure');
+      throw new Error('Audio URL not found in the server response.');
     }
-    
+
   } catch (error) {
-    console.error('Upload error:', error);
-    showStatus(`❌ Upload failed: ${error.message}`, 'error');
+    console.error('❌ Echo Bot Error:', error);
+    showStatus(`Error: ${error.message}`, 'error');
+    transcriptionText.textContent = `❌ Error: ${error.message}`;
   }
 }
 
-// --- TTS Section ---
+
+// --- EVENT LISTENERS ---
+
+// Text-to-Speech section
 ttsBtn.addEventListener("click", async () => {
   const inputValue = textInput.value.trim();
   if (!inputValue) {
@@ -71,9 +100,10 @@ ttsBtn.addEventListener("click", async () => {
 
   ttsBtn.disabled = true;
   ttsBtn.textContent = "Generating...";
+  ttsAudio.style.display = 'none';
 
   try {
-    const response = await fetch("http://127.0.0.1:8000/generate-audio/", {
+    const response = await fetch("/generate-audio/", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ text: inputValue })
@@ -84,11 +114,11 @@ ttsBtn.addEventListener("click", async () => {
     const data = await response.json();
     if (data.audioFile) {
       ttsAudio.src = data.audioFile;
-      ttsAudio.style.display = "block";
-      await ttsAudio.play().catch(() => {});
+      ttsAudio.style.display = 'block';
+      await ttsAudio.play();
     }
   } catch (error) {
-    console.error("Error generating audio:", error);
+    console.error("TTS error:", error);
     alert("Failed to generate audio.");
   } finally {
     ttsBtn.disabled = false;
@@ -96,34 +126,48 @@ ttsBtn.addEventListener("click", async () => {
   }
 });
 
-// --- Echo Bot Section ---
+// Recording section
 startBtn.addEventListener("click", async () => {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    alert("Your browser does not support audio recording.");
+    return;
+  }
+  
   audioChunks = [];
+  resetTranscriptionUI();
 
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     mediaRecorder = new MediaRecorder(stream);
 
-    mediaRecorder.ondataavailable = e => audioChunks.push(e.data);
+    mediaRecorder.ondataavailable = e => {
+      audioChunks.push(e.data);
+    };
 
     mediaRecorder.onstop = async () => {
       const audioBlob = new Blob(audioChunks, { type: "audio/webm" });
-      const audioUrl = URL.createObjectURL(audioBlob);
-      echoAudio.src = audioUrl;
-      echoAudio.style.display = "block";
-      echoAudio.play().catch(err => console.log("Playback failed:", err));
       
-      // Upload the audio file to the server
-      await uploadAudioFile(audioBlob);
+      // Stop all tracks on the stream to turn off the mic light
+      stream.getTracks().forEach(track => track.stop());
+      
+      if (audioBlob.size > 0) {
+        // Call the new echo function
+        await getEcho(audioBlob);
+      } else {
+        showStatus('No audio recorded.', 'error');
+      }
     };
 
     mediaRecorder.start();
     startBtn.disabled = true;
     stopBtn.disabled = false;
-    showStatus('🎤 Recording in progress...', 'info', 0);
+    showStatus('🎤 Recording... Speak now!', 'info');
+    
   } catch (err) {
-    alert("Microphone access denied or failed.");
     console.error("Microphone error:", err);
+    alert("Microphone access denied or failed. Please check your browser permissions.");
+    startBtn.disabled = false;
+    stopBtn.disabled = true;
   }
 });
 
@@ -132,6 +176,9 @@ stopBtn.addEventListener("click", () => {
     mediaRecorder.stop();
     startBtn.disabled = false;
     stopBtn.disabled = true;
-    showStatus('🛑 Recording stopped. Processing...', 'info', 2000);
+    showStatus('🛑 Recording stopped. Processing...', 'info');
   }
 });
+
+// Initialize UI on page load
+document.addEventListener('DOMContentLoaded', resetTranscriptionUI);
