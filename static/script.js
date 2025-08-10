@@ -1,4 +1,4 @@
-console.log("🔥 EchoBot v2 Script Loaded!");
+// 🤖 AI Voice Conversation - Voice-to-Voice AI powered by Gemini, AssemblyAI, and Murf.ai
 
 // --- DOM ELEMENT REFERENCES ---
 const ttsBtn = document.getElementById("tts-submit");
@@ -37,14 +37,86 @@ function showStatus(message, type = 'info') {
 }
 
 function resetTranscriptionUI() {
-    transcriptionText.textContent = 'Click "Start Recording" and speak...';
+    transcriptionText.textContent = 'Click "Start Recording" and ask the AI anything...';
     transcriptionDetails.innerHTML = '';
 }
 
 // --- CORE LOGIC ---
 
 /**
- * Sends recorded audio to the backend to be echoed back in a Murf voice.
+ * NEW: Voice-to-Voice AI Conversation
+ * Sends recorded audio to the LLM endpoint for transcription, AI processing, and voice response.
+ * @param {Blob} audioBlob The recorded audio blob.
+ */
+async function getAIResponse(audioBlob) {
+  showStatus('🤖 Processing your voice with AI...', 'info');
+  transcriptionText.textContent = 'Transcribing and thinking...';
+  transcriptionDetails.innerHTML = '';
+  echoAudio.style.display = 'none'; // Hide audio player initially
+
+  const formData = new FormData();
+  formData.append('audio_file', audioBlob, 'recording.webm');
+
+  try {
+    const response = await fetch('/llm/query', {
+      method: 'POST',
+      body: formData,
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json();
+      throw new Error(errorData.detail || `Server error: ${response.status}`);
+    }
+
+    const result = await response.json();
+
+    if (result.success && result.audioFile) {
+      showStatus('🎯 AI response ready!', 'success');
+      
+      // Display the conversation
+      transcriptionText.innerHTML = `
+        <div style="margin-bottom: 10px;">
+          <strong>You said:</strong> "${result.transcription}"
+        </div>
+        <div>
+          <strong>AI responds:</strong> "${result.llm_response}"
+        </div>
+      `;
+      
+      // Show conversation details
+      transcriptionDetails.innerHTML = `
+        <div style="color: #666; font-size: 0.9em; margin-top: 10px;">
+          🎤 Transcribed → 🤖 AI Processed → 🔊 Voice Generated
+        </div>
+      `;
+      
+      // Play the AI voice response
+      echoAudio.src = result.audioFile;
+      echoAudio.style.display = 'block';
+      await echoAudio.play();
+      
+    } else {
+      throw new Error('Invalid response from AI service.');
+    }
+
+  } catch (error) {
+    let errorMessage = 'Unknown error occurred';
+    
+    if (error.message) {
+      errorMessage = error.message;
+    } else if (typeof error === 'string') {
+      errorMessage = error;
+    } else if (error.toString) {
+      errorMessage = error.toString();
+    }
+    
+    showStatus(`Error: ${errorMessage}`, 'error');
+    transcriptionText.textContent = `❌ Error: ${errorMessage}`;
+  }
+}
+
+/**
+ * LEGACY: Sends recorded audio to the backend to be echoed back in a Murf voice.
  * @param {Blob} audioBlob The recorded audio blob.
  */
 async function getEcho(audioBlob) {
@@ -68,20 +140,18 @@ async function getEcho(audioBlob) {
     }
 
     const result = await response.json();
-    console.log("✅ Echo response received:", result);
 
     if (result.audioUrl) {
       showStatus('🔊 Here is your echo!', 'success');
       transcriptionText.textContent = "Echo received! Playing now...";
       echoAudio.src = result.audioUrl;
       echoAudio.style.display = 'block'; // Show the audio player
-      echoAudio.play();
+      await echoAudio.play();
     } else {
       throw new Error('Audio URL not found in the server response.');
     }
 
   } catch (error) {
-    console.error('❌ Echo Bot Error:', error);
     showStatus(`Error: ${error.message}`, 'error');
     transcriptionText.textContent = `❌ Error: ${error.message}`;
   }
@@ -151,8 +221,8 @@ startBtn.addEventListener("click", async () => {
       stream.getTracks().forEach(track => track.stop());
       
       if (audioBlob.size > 0) {
-        // Call the new echo function
-        await getEcho(audioBlob);
+        // Call the new AI conversation function
+        await getAIResponse(audioBlob);
       } else {
         showStatus('No audio recorded.', 'error');
       }

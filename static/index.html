@@ -3,35 +3,38 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>Speech Transcriber</title>
+  <title>AI Voice Conversation</title>
   <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
   <div class="form-container">
-    <h1>🎤 Speech Transcriber</h1>
+    <h1>🤖 AI Voice Conversation</h1>
 
-    <!-- TTS Input -->
+    <!-- TTS Input (Optional direct text input) -->
     <div>
-      <input type="text" id="text" placeholder="Enter text for TTS"/>
-      <button id="tts-submit">Submit</button>
+      <input type="text" id="text" placeholder="Enter text for direct TTS (optional)"/>
+      <button id="tts-submit">Generate Voice</button>
       <audio id="tts-audio" controls style="display: none;"></audio>
     </div>
 
     <hr style="margin: 30px 0; border-color: rgba(0,0,0,0.1);"/>
 
-    <!-- Recording Buttons -->
+    <!-- Voice Conversation Section -->
     <div>
+      <p style="text-align: center; color: #666; margin-bottom: 20px;">
+        🎤 Click "Start Recording", speak your question, then "Stop Recording" to have an AI conversation!
+      </p>
       <button id="start-recording">Start Recording</button>
       <button id="stop-recording" disabled>Stop Recording</button>
       <audio id="echo-audio" controls style="display: none;"></audio>
       <div id="upload-status" class="status-message"></div>
     </div>
 
-    <!-- Transcription Output -->
+    <!-- Conversation Output -->
     <div id="transcription-container" class="transcription-container">
-      <h3>📝 Transcription:</h3>
+      <h3>� AI Conversation:</h3>
       <div id="transcription-text" class="transcription-text">
-       
+        Click "Start Recording" and ask the AI anything...
       </div>
       <div id="transcription-details"></div>
     </div>
