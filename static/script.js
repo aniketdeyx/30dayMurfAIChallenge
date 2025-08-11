@@ -1,64 +1,87 @@
-// 🤖 AI Voice Conversation - Voice-to-Voice AI powered by Gemini, AssemblyAI, and Murf.ai
+// 🤖 AI Voice Conversation - Frontend Logic
 
 // --- DOM ELEMENT REFERENCES ---
-const ttsBtn = document.getElementById("tts-submit");
-const textInput = document.getElementById("text");
-const ttsAudio = document.getElementById("tts-audio");
-
 const startBtn = document.getElementById("start-recording");
 const stopBtn = document.getElementById("stop-recording");
-const echoAudio = document.getElementById("echo-audio");
+const responseAudioPlayer = document.getElementById("echo-audio");
 const uploadStatus = document.getElementById("upload-status");
-
-const transcriptionContainer = document.getElementById("transcription-container");
-const transcriptionText = document.getElementById("transcription-text");
-const transcriptionDetails = document.getElementById("transcription-details");
+const conversationContainer = document.getElementById("transcription-container");
+const conversationText = document.getElementById("transcription-text");
+const conversationDetails = document.getElementById("transcription-details");
 
 // --- STATE VARIABLES ---
 let mediaRecorder;
 let audioChunks = [];
+let sessionId = null; // Will hold the unique ID for the conversation session
+let isRecording = false; // Track recording state
 
 // --- HELPER FUNCTIONS ---
+
+/**
+ * Displays a status message to the user.
+ * @param {string} message The message to display.
+ * @param {'info' | 'success' | 'error'} type The type of message for styling.
+ */
 function showStatus(message, type = 'info') {
-  // Clear any existing timeout
-  if (window.statusTimeout) {
-    clearTimeout(window.statusTimeout);
-  }
+  if (window.statusTimeout) clearTimeout(window.statusTimeout);
   
   uploadStatus.textContent = message;
-  // Simple class assignment for status styling
-  uploadStatus.className = `status-message ${type}`;
+  uploadStatus.className = `status-message show ${type}`;
   
-  // Message disappears after 5 seconds
-  window.statusTimeout = setTimeout(() => {
-    uploadStatus.textContent = '';
-    uploadStatus.className = 'status-message';
-  }, 5000);
+  // Hide the message after 5 seconds, unless it's a recording message
+  if (type !== 'info' || !message.includes('Recording')) {
+    window.statusTimeout = setTimeout(() => {
+      uploadStatus.className = 'status-message';
+    }, 5000);
+  }
 }
 
-function resetTranscriptionUI() {
-    transcriptionText.textContent = 'Click "Start Recording" and ask the AI anything...';
-    transcriptionDetails.innerHTML = '';
+/**
+ * Resets the conversation UI to its initial state.
+ */
+function resetConversationUI() {
+    conversationText.innerHTML = '<div class="empty">Click "Start Recording" and ask the AI anything...</div>';
+    conversationDetails.innerHTML = '';
 }
+
+/**
+ * Initializes the session by getting the session ID from the URL or creating a new one.
+ */
+function initializeSession() {
+  const urlParams = new URLSearchParams(window.location.search);
+  let currentSessionId = urlParams.get('session_id');
+
+  if (!currentSessionId) {
+    currentSessionId = crypto.randomUUID();
+    const newUrl = `${window.location.pathname}?session_id=${currentSessionId}`;
+    window.history.pushState({ path: newUrl }, '', newUrl);
+    console.log(`✨ New session created: ${currentSessionId}`);
+  } else {
+    console.log(`👍 Resuming session: ${currentSessionId}`);
+  }
+  
+  sessionId = currentSessionId;
+}
+
 
 // --- CORE LOGIC ---
 
 /**
- * NEW: Voice-to-Voice AI Conversation
- * Sends recorded audio to the LLM endpoint for transcription, AI processing, and voice response.
+ * Handles the end-to-end voice conversation with the AI agent.
+ * Sends recorded audio to the backend for transcription, AI processing, and voice response.
  * @param {Blob} audioBlob The recorded audio blob.
  */
 async function getAIResponse(audioBlob) {
   showStatus('🤖 Processing your voice with AI...', 'info');
-  transcriptionText.textContent = 'Transcribing and thinking...';
-  transcriptionDetails.innerHTML = '';
-  echoAudio.style.display = 'none'; // Hide audio player initially
+  conversationText.innerHTML = '<div class="loading">Transcribing and thinking...</div>';
+  conversationDetails.innerHTML = '';
+  responseAudioPlayer.style.display = 'none';
 
   const formData = new FormData();
   formData.append('audio_file', audioBlob, 'recording.webm');
 
   try {
-    const response = await fetch('/llm/query', {
+    const response = await fetch(`/agent/chat/${sessionId}`, {
       method: 'POST',
       body: formData,
     });
@@ -73,9 +96,8 @@ async function getAIResponse(audioBlob) {
     if (result.success && result.audioFile) {
       showStatus('🎯 AI response ready!', 'success');
       
-      // Display the conversation
-      transcriptionText.innerHTML = `
-        <div style="margin-bottom: 10px;">
+      conversationText.innerHTML = `
+        <div style="margin-bottom: 15px; padding-bottom: 10px; border-bottom: 1px solid #eee;">
           <strong>You said:</strong> "${result.transcription}"
         </div>
         <div>
@@ -83,172 +105,109 @@ async function getAIResponse(audioBlob) {
         </div>
       `;
       
-      // Show conversation details
-      transcriptionDetails.innerHTML = `
-        <div style="color: #666; font-size: 0.9em; margin-top: 10px;">
-          🎤 Transcribed → 🤖 AI Processed → 🔊 Voice Generated
+      conversationDetails.innerHTML = `
+        <div class="transcription-detail">
+          <span class="icon">🎤</span> Transcribed → <span class="icon">🤖</span> Processed → <span class="icon">🔊</span> Spoken
         </div>
       `;
       
-      // Play the AI voice response
-      echoAudio.src = result.audioFile;
-      echoAudio.style.display = 'block';
-      await echoAudio.play();
+      responseAudioPlayer.src = result.audioFile;
+      responseAudioPlayer.style.display = 'block';
+      await responseAudioPlayer.play();
       
     } else {
       throw new Error('Invalid response from AI service.');
     }
 
   } catch (error) {
-    let errorMessage = 'Unknown error occurred';
-    
-    if (error.message) {
-      errorMessage = error.message;
-    } else if (typeof error === 'string') {
-      errorMessage = error;
-    } else if (error.toString) {
-      errorMessage = error.toString();
-    }
-    
-    showStatus(`Error: ${errorMessage}`, 'error');
-    transcriptionText.textContent = `❌ Error: ${errorMessage}`;
-  }
-}
-
-/**
- * LEGACY: Sends recorded audio to the backend to be echoed back in a Murf voice.
- * @param {Blob} audioBlob The recorded audio blob.
- */
-async function getEcho(audioBlob) {
-  showStatus('🤖 Preparing your echo...', 'info');
-  transcriptionText.textContent = 'Sending your voice to the server...';
-  transcriptionDetails.innerHTML = '';
-  echoAudio.style.display = 'none'; // Hide audio player initially
-
-  const formData = new FormData();
-  formData.append('audio_file', audioBlob, 'recording.webm');
-
-  try {
-    const response = await fetch('/tts/echo', {
-      method: 'POST',
-      body: formData,
-    });
-
-    if (!response.ok) {
-      const errorData = await response.json();
-      throw new Error(errorData.detail || `Server error: ${response.status}`);
-    }
-
-    const result = await response.json();
-
-    if (result.audioUrl) {
-      showStatus('🔊 Here is your echo!', 'success');
-      transcriptionText.textContent = "Echo received! Playing now...";
-      echoAudio.src = result.audioUrl;
-      echoAudio.style.display = 'block'; // Show the audio player
-      await echoAudio.play();
-    } else {
-      throw new Error('Audio URL not found in the server response.');
-    }
-
-  } catch (error) {
     showStatus(`Error: ${error.message}`, 'error');
-    transcriptionText.textContent = `❌ Error: ${error.message}`;
+    conversationText.innerHTML = `<div class="error">Error: ${error.message}</div>`;
   }
 }
 
+async function startRecording() {
+    if (isRecording) {
+        console.warn("Already recording.");
+        return;
+    }
+
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        alert("Your browser does not support audio recording.");
+        return;
+    }
+    
+    audioChunks = [];
+
+    try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        mediaRecorder = new MediaRecorder(stream, { mimeType: 'audio/webm' });
+
+        mediaRecorder.ondataavailable = e => {
+            if (e.data.size > 0) audioChunks.push(e.data);
+        };
+
+        mediaRecorder.onstop = async () => {
+            isRecording = false;
+            const audioBlob = new Blob(audioChunks, { type: "audio/webm" });
+            stream.getTracks().forEach(track => track.stop());
+            
+            if (audioBlob.size > 0) {
+                await getAIResponse(audioBlob);
+            } else {
+                showStatus('No audio was recorded. Please try again.', 'error');
+                startBtn.disabled = false;
+                stopBtn.disabled = true;
+            }
+        };
+
+        mediaRecorder.start();
+        isRecording = true;
+        startBtn.disabled = true;
+        stopBtn.disabled = false;
+        showStatus('🎤 Recording... Speak now!', 'info');
+        
+    } catch (err) {
+        console.error("Microphone error:", err);
+        alert("Microphone access denied or failed. Please check your browser permissions.");
+        startBtn.disabled = false;
+        stopBtn.disabled = true;
+    }
+}
+
+function stopRecording() {
+    if (mediaRecorder && mediaRecorder.state !== "inactive") {
+        mediaRecorder.stop();
+        startBtn.disabled = false;
+        stopBtn.disabled = true;
+        showStatus('🛑 Recording stopped. Processing...', 'info');
+    }
+}
 
 // --- EVENT LISTENERS ---
 
-// Text-to-Speech section
-ttsBtn.addEventListener("click", async () => {
-  const inputValue = textInput.value.trim();
-  if (!inputValue) {
-    alert("Please enter some text!");
-    return;
-  }
+startBtn.addEventListener("click", startRecording);
+stopBtn.addEventListener("click", stopRecording);
 
-  ttsBtn.disabled = true;
-  ttsBtn.textContent = "Generating...";
-  ttsAudio.style.display = 'none';
-
-  try {
-    const response = await fetch("/generate-audio/", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text: inputValue })
-    });
-
-    if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
-
-    const data = await response.json();
-    if (data.audioFile) {
-      ttsAudio.src = data.audioFile;
-      ttsAudio.style.display = 'block';
-      await ttsAudio.play();
+// This is the key change for a conversational feel.
+// When the AI's audio finishes, automatically start recording the user's reply.
+responseAudioPlayer.addEventListener('ended', () => {
+  console.log("AI response finished. Starting next recording automatically.");
+  // A brief, natural pause before starting to record again.
+  setTimeout(() => {
+    if (!startBtn.disabled) {
+      startRecording();
     }
-  } catch (error) {
-    console.error("TTS error:", error);
-    alert("Failed to generate audio.");
-  } finally {
-    ttsBtn.disabled = false;
-    ttsBtn.textContent = "Submit";
-  }
+  }, 500);
 });
 
-// Recording section
-startBtn.addEventListener("click", async () => {
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    alert("Your browser does not support audio recording.");
-    return;
-  }
-  
-  audioChunks = [];
-  resetTranscriptionUI();
 
-  try {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    mediaRecorder = new MediaRecorder(stream);
-
-    mediaRecorder.ondataavailable = e => {
-      audioChunks.push(e.data);
-    };
-
-    mediaRecorder.onstop = async () => {
-      const audioBlob = new Blob(audioChunks, { type: "audio/webm" });
-      
-      // Stop all tracks on the stream to turn off the mic light
-      stream.getTracks().forEach(track => track.stop());
-      
-      if (audioBlob.size > 0) {
-        // Call the new AI conversation function
-        await getAIResponse(audioBlob);
-      } else {
-        showStatus('No audio recorded.', 'error');
-      }
-    };
-
-    mediaRecorder.start();
-    startBtn.disabled = true;
-    stopBtn.disabled = false;
-    showStatus('🎤 Recording... Speak now!', 'info');
-    
-  } catch (err) {
-    console.error("Microphone error:", err);
-    alert("Microphone access denied or failed. Please check your browser permissions.");
-    startBtn.disabled = false;
-    stopBtn.disabled = true;
-  }
+// --- INITIALIZATION ---
+document.addEventListener('DOMContentLoaded', () => {
+  initializeSession();
+  resetConversationUI();
+  // Hide the now-unused direct TTS elements to simplify the UI
+  const ttsInputSection = document.getElementById('text')?.parentElement;
+  if(ttsInputSection) ttsInputSection.style.display = 'none';
+  const hrSeparator = document.querySelector('hr');
+  if(hrSeparator) hrSeparator.style.display = 'none';
 });
-
-stopBtn.addEventListener("click", () => {
-  if (mediaRecorder && mediaRecorder.state !== "inactive") {
-    mediaRecorder.stop();
-    startBtn.disabled = false;
-    stopBtn.disabled = true;
-    showStatus('🛑 Recording stopped. Processing...', 'info');
-  }
-});
-
-// Initialize UI on page load
-document.addEventListener('DOMContentLoaded', resetTranscriptionUI);
