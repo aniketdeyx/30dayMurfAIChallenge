@@ -2,7 +2,7 @@
 WebSocket API endpoints and handlers.
 """
 import uuid
-from fastapi import WebSocket, WebSocketDisconnect, Query
+from fastapi import WebSocket, WebSocketDisconnect
 from app.core.logging import logger
 from app.services.websocket_service import websocket_service
 
@@ -10,20 +10,15 @@ class WebSocketHandler:
     """Handler for WebSocket API endpoints."""
     
     @staticmethod
-    async def websocket_endpoint(
-        websocket: WebSocket, 
-        client_id: str = Query(None, description="Optional client identifier")
-    ):
+    async def websocket_endpoint(websocket: WebSocket):
         """
         Main WebSocket endpoint for real-time communication.
         
         Args:
             websocket: WebSocket connection instance
-            client_id: Optional client identifier (auto-generated if not provided)
         """
-        # Generate client ID if not provided
-        if not client_id:
-            client_id = f"client_{str(uuid.uuid4())[:8]}"
+        # Generate client ID
+        client_id = f"client_{str(uuid.uuid4())[:8]}"
         
         logger.info(f"WebSocket connection attempt from client: {client_id}")
         

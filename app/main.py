@@ -96,7 +96,7 @@ async def process_voice_chat(
 @app.websocket("/ws")
 async def websocket_endpoint(websocket: WebSocket):
     """WebSocket endpoint for real-time communication."""
-    return await websocket_handler.handle_connection(websocket)
+    return await websocket_handler.websocket_endpoint(websocket)
 
 # --- APPLICATION STARTUP ---
 
