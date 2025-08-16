@@ -1,7 +1,7 @@
 """
 Main application module for MurfAI Voice Agent.
 """
-from fastapi import FastAPI, HTTPException, UploadFile, File
+from fastapi import FastAPI, HTTPException, UploadFile, File, WebSocket
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import JSONResponse
@@ -10,6 +10,7 @@ from app.core.config import settings
 from app.core.logging import logger
 from app.schemas import VoiceChatResponse, HealthResponse, ErrorResponse
 from app.api.voice_chat import voice_chat_handler
+from app.api.websocket import websocket_handler
 
 def create_application() -> FastAPI:
     """
@@ -89,6 +90,13 @@ async def process_voice_chat(
         VoiceChatResponse with transcription, AI response, and audio URL
     """
     return await voice_chat_handler.process_voice_chat(session_id, audio_file)
+
+# --- WEBSOCKET ENDPOINTS ---
+
+@app.websocket("/ws")
+async def websocket_endpoint(websocket: WebSocket):
+    """WebSocket endpoint for real-time communication."""
+    return await websocket_handler.handle_connection(websocket)
 
 # --- APPLICATION STARTUP ---
 

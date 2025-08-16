@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MurfAI WebSocket Test</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+        
+        .container {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.37);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+        }
+        
+        h1 {
+            color: white;
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        
+        .status {
+            padding: 10px;
+            border-radius: 10px;
+            margin: 10px 0;
+            font-weight: bold;
+        }
+        
+        .connected {
+            background: rgba(76, 175, 80, 0.3);
+            color: #4CAF50;
+        }
+        
+        .disconnected {
+            background: rgba(244, 67, 54, 0.3);
+            color: #f44336;
+        }
+        
+        .message-area {
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 10px;
+            padding: 20px;
+            max-height: 300px;
+            overflow-y: auto;
+            margin: 20px 0;
+            color: white;
+            font-family: monospace;
+        }
+        
+        .controls {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin: 20px 0;
+        }
+        
+        button {
+            background: rgba(255, 255, 255, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 10px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.3s ease;
+        }
+        
+        button:hover {
+            background: rgba(255, 255, 255, 0.3);
+            transform: translateY(-2px);
+        }
+        
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        
+        input[type="text"] {
+            flex: 1;
+            padding: 10px;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+        }
+        
+        input[type="text"]::placeholder {
+            color: rgba(255, 255, 255, 0.7);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🚀 MurfAI WebSocket Test Client</h1>
+        
+        <div id="status" class="status disconnected">
+            ❌ Disconnected
+        </div>
+        
+        <div class="controls">
+            <button id="connectBtn" onclick="connectWebSocket()">Connect</button>
+            <button id="disconnectBtn" onclick="disconnectWebSocket()" disabled>Disconnect</button>
+        </div>
+        
+        <div class="controls">
+            <input type="text" id="messageInput" placeholder="Type a message..." onkeypress="handleEnter(event)">
+            <button onclick="sendMessage()">Send</button>
+        </div>
+        
+        <div class="controls">
+            <button onclick="sendPing()">Send Ping</button>
+            <button onclick="sendEcho()">Send Echo</button>
+            <button onclick="sendBroadcast()">Send Broadcast</button>
+            <button onclick="sendInvalid()">Send Invalid</button>
+        </div>
+        
+        <div id="messages" class="message-area">
+            <div style="color: #888;">WebSocket messages will appear here...</div>
+        </div>
+        
+        <div class="controls">
+            <button onclick="clearMessages()">Clear Messages</button>
+        </div>
+    </div>
+
+    <script>
+        let socket = null;
+        let messageCount = 0;
+        
+        function connectWebSocket() {
+            try {
+                socket = new WebSocket('ws://127.0.0.1:8000/ws');
+                
+                socket.onopen = function(event) {
+                    updateStatus('connected', '✅ Connected to WebSocket server');
+                    addMessage('system', 'Connected to ws://127.0.0.1:8000/ws');
+                    
+                    document.getElementById('connectBtn').disabled = true;
+                    document.getElementById('disconnectBtn').disabled = false;
+                };
+                
+                socket.onmessage = function(event) {
+                    addMessage('received', event.data);
+                };
+                
+                socket.onclose = function(event) {
+                    updateStatus('disconnected', '❌ Disconnected');
+                    addMessage('system', 'Connection closed');
+                    
+                    document.getElementById('connectBtn').disabled = false;
+                    document.getElementById('disconnectBtn').disabled = true;
+                };
+                
+                socket.onerror = function(error) {
+                    addMessage('error', 'WebSocket error: ' + error);
+                    updateStatus('disconnected', '❌ Connection Error');
+                };
+                
+            } catch (error) {
+                addMessage('error', 'Failed to connect: ' + error.message);
+                updateStatus('disconnected', '❌ Connection Failed');
+            }
+        }
+        
+        function disconnectWebSocket() {
+            if (socket) {
+                socket.close();
+                socket = null;
+            }
+        }
+        
+        function sendMessage() {
+            const input = document.getElementById('messageInput');
+            const message = input.value.trim();
+            
+            if (message && socket && socket.readyState === WebSocket.OPEN) {
+                const msgObj = {
+                    type: 'echo',
+                    data: message
+                };
+                
+                socket.send(JSON.stringify(msgObj));
+                addMessage('sent', JSON.stringify(msgObj, null, 2));
+                input.value = '';
+            }
+        }
+        
+        function sendPing() {
+            if (socket && socket.readyState === WebSocket.OPEN) {
+                const msg = { type: 'ping', data: 'Hello from test client!' };
+                socket.send(JSON.stringify(msg));
+                addMessage('sent', JSON.stringify(msg, null, 2));
+            }
+        }
+        
+        function sendEcho() {
+            if (socket && socket.readyState === WebSocket.OPEN) {
+                const msg = { type: 'echo', data: 'This should be echoed back' };
+                socket.send(JSON.stringify(msg));
+                addMessage('sent', JSON.stringify(msg, null, 2));
+            }
+        }
+        
+        function sendBroadcast() {
+            if (socket && socket.readyState === WebSocket.OPEN) {
+                const msg = { type: 'broadcast', data: 'Broadcasting to all clients' };
+                socket.send(JSON.stringify(msg));
+                addMessage('sent', JSON.stringify(msg, null, 2));
+            }
+        }
+        
+        function sendInvalid() {
+            if (socket && socket.readyState === WebSocket.OPEN) {
+                socket.send('invalid json message');
+                addMessage('sent', 'invalid json message');
+            }
+        }
+        
+        function updateStatus(type, message) {
+            const status = document.getElementById('status');
+            status.className = `status ${type}`;
+            status.textContent = message;
+        }
+        
+        function addMessage(type, content) {
+            const messages = document.getElementById('messages');
+            const timestamp = new Date().toLocaleTimeString();
+            
+            const messageDiv = document.createElement('div');
+            messageDiv.style.marginBottom = '10px';
+            messageDiv.style.borderLeft = '3px solid ' + getTypeColor(type);
+            messageDiv.style.paddingLeft = '10px';
+            
+            messageDiv.innerHTML = `
+                <div style="color: #888; font-size: 0.8em;">[${timestamp}] ${type.toUpperCase()}</div>
+                <div style="white-space: pre-wrap;">${content}</div>
+            `;
+            
+            messages.appendChild(messageDiv);
+            messages.scrollTop = messages.scrollHeight;
+            
+            messageCount++;
+        }
+        
+        function getTypeColor(type) {
+            const colors = {
+                'system': '#2196F3',
+                'sent': '#FF9800',
+                'received': '#4CAF50',
+                'error': '#f44336'
+            };
+            return colors[type] || '#888';
+        }
+        
+        function clearMessages() {
+            document.getElementById('messages').innerHTML = '<div style="color: #888;">WebSocket messages will appear here...</div>';
+            messageCount = 0;
+        }
+        
+        function handleEnter(event) {
+            if (event.key === 'Enter') {
+                sendMessage();
+            }
+        }
+    </script>
+</body>
+</html>
